@@ -8,8 +8,8 @@ const container = document.getElementById("canvas-container");
 // =========================================================
 // 1. RENDERER, SCENE, CAMERA & STUDIO LIGHTING
 // =========================================================
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -60,7 +60,7 @@ controls.update();
 const keyLight = new THREE.DirectionalLight(0xfff4e4, 1.9);
 keyLight.position.set(-4.0, 6.8, 5.2);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.mapSize.set(1024, 1024);
 keyLight.shadow.camera.near = 1;
 keyLight.shadow.camera.far = 22;
 keyLight.shadow.camera.left = -5;
@@ -201,13 +201,12 @@ lobbyGroup.add(privacyFrame);
 
 const frostedGlass = new THREE.Mesh(
   new THREE.BoxGeometry(0.03, 3.85, 1.38),
-  new THREE.MeshPhysicalMaterial({
-    color: 0xeef3f0,
-    roughness: 0.35,
-    metalness: 0.05,
-    transmission: 0.65,
+  new THREE.MeshStandardMaterial({
+    color: 0xeaf0ed,
+    roughness: 0.25,
+    metalness: 0.1,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.48,
   })
 );
 frostedGlass.position.set(-1.92, -0.2, -0.15);
@@ -539,17 +538,15 @@ fnSpecs.forEach((fn) => {
   shelfGroup.add(keyMesh);
 });
 
-// Translucent Glowing Emerald-Green Card Reader Bezel (exact reference hero detail!)
-const emeraldReaderMat = new THREE.MeshPhysicalMaterial({
+// Translucent Glowing Emerald-Green Card Reader Bezel (lightweight, no extra transmission pass)
+const emeraldReaderMat = new THREE.MeshStandardMaterial({
   color: 0x00e860,
   emissive: 0x00d955,
   emissiveIntensity: 1.35,
-  roughness: 0.12,
-  metalness: 0.05,
-  transmission: 0.55,
-  thickness: 0.25,
+  roughness: 0.15,
+  metalness: 0.1,
   transparent: true,
-  opacity: 0.9,
+  opacity: 0.85,
 });
 
 const emeraldBezel = new THREE.Mesh(
@@ -843,20 +840,18 @@ cashGroup.position.set(0, -1.06, 0.62);
 cashGroup.visible = false;
 atmGroup.add(cashGroup);
 
-// Crisp, thick 3D stacked bills with visible paper edges
+// Crisp, thick 3D stacked bills sharing a single GPU texture for fast rendering
 const billMeshes = [];
 const billEdgeMat = new THREE.MeshStandardMaterial({ color: 0xd5decb, roughness: 0.85 });
+const sharedBillTex = createDollarBillTexture("EL 48210942 A");
+const sharedBillTopMat = new THREE.MeshStandardMaterial({ map: sharedBillTex, roughness: 0.72, metalness: 0.02 });
+const sharedBillGeo = new THREE.BoxGeometry(1.12, 0.012, 0.56);
+const sharedBillMats = [billEdgeMat, billEdgeMat, sharedBillTopMat, sharedBillTopMat, billEdgeMat, billEdgeMat];
+
 for (let i = 0; i < 5; i++) {
-  const tex = createDollarBillTexture(`EL 4821094${i + 2} A`);
-  const topMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0.02 });
-  const bill = new THREE.Mesh(
-    new THREE.BoxGeometry(1.12, 0.012, 0.56),
-    [billEdgeMat, billEdgeMat, topMat, topMat, billEdgeMat, billEdgeMat]
-  );
+  const bill = new THREE.Mesh(sharedBillGeo, sharedBillMats);
   bill.rotation.x = 0.16;
   bill.position.set(0, -i * 0.017, i * 0.008);
-  bill.castShadow = true;
-  bill.receiveShadow = true;
   bill.name = "dollar-bill";
   cashGroup.add(bill);
   billMeshes.push(bill);
@@ -1432,7 +1427,11 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   downPos = { x: e.clientX, y: e.clientY };
 });
 
+let lastHoverCheck = 0;
 renderer.domElement.addEventListener("pointermove", (e) => {
+  const now = performance.now();
+  if (now - lastHoverCheck < 50) return;
+  lastHoverCheck = now;
   const hits = getIntersects(e.clientX, e.clientY);
   let interactive = false;
   if (hits.length > 0) {
