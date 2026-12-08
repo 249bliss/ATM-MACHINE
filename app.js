@@ -18,10 +18,12 @@ renderer.toneMappingExposure = 1.06;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd9d4cb);
+scene.fog = new THREE.FogExp2(0xd9d4cb, 0.045);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.035).texture;
-scene.environmentIntensity = 0.8;
+scene.environmentIntensity = 0.72;
 
 const camera = new THREE.PerspectiveCamera(34, window.innerWidth / window.innerHeight, 0.1, 100);
 
@@ -54,39 +56,179 @@ controls.maxPolarAngle = Math.PI * 0.56;
 controls.minPolarAngle = Math.PI * 0.18;
 controls.update();
 
-// Soft Studio 3-Point Lighting
-const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
-keyLight.position.set(-4.5, 6.5, 5.5);
+// Real-Life Bank Lobby Lighting (Warm Overhead Downlight + Natural Side Daylight)
+const keyLight = new THREE.DirectionalLight(0xfff4e4, 1.9);
+keyLight.position.set(-4.0, 6.8, 5.2);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
 keyLight.shadow.camera.near = 1;
-keyLight.shadow.camera.far = 20;
-keyLight.shadow.camera.left = -4;
-keyLight.shadow.camera.right = 4;
+keyLight.shadow.camera.far = 22;
+keyLight.shadow.camera.left = -5;
+keyLight.shadow.camera.right = 5;
 keyLight.shadow.camera.top = 5;
 keyLight.shadow.camera.bottom = -4;
 keyLight.shadow.bias = -0.0004;
 scene.add(keyLight);
 
-const fillLight = new THREE.DirectionalLight(0xdceeff, 1.0);
-fillLight.position.set(5, 3.5, 4);
+// Warm recessed ceiling spotlight directly over the ATM
+const ceilingSpot = new THREE.SpotLight(0xffe9cc, 3.2, 14, Math.PI * 0.34, 0.65, 1.2);
+ceilingSpot.position.set(0, 4.4, 2.1);
+ceilingSpot.target.position.set(0, -0.5, 0.6);
+scene.add(ceilingSpot);
+scene.add(ceilingSpot.target);
+
+const fillLight = new THREE.DirectionalLight(0xeef4f8, 0.75);
+fillLight.position.set(5.5, 3.2, 4.5);
 scene.add(fillLight);
 
-const rimLight = new THREE.DirectionalLight(0xffffff, 0.8);
-rimLight.position.set(0, 4.5, -5);
-scene.add(rimLight);
+scene.add(new THREE.AmbientLight(0xf5efe6, 0.42));
 
-scene.add(new THREE.AmbientLight(0xeef6ff, 0.52));
+// =========================================================
+// REAL-LIFE BANK LOBBY ENVIRONMENT (STONE FLOOR, WALL, PROPS)
+// =========================================================
+function createMarbleFloorTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#c8c2b8";
+  ctx.fillRect(0, 0, 512, 512);
+  // Subtle stone veining
+  ctx.strokeStyle = "rgba(130, 122, 112, 0.16)";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 24; i++) {
+    ctx.beginPath();
+    ctx.moveTo(Math.random() * 512, Math.random() * 512);
+    ctx.bezierCurveTo(Math.random() * 512, Math.random() * 512, Math.random() * 512, Math.random() * 512, Math.random() * 512, Math.random() * 512);
+    ctx.stroke();
+  }
+  // Architectural stone tile grout lines
+  ctx.strokeStyle = "rgba(90, 84, 76, 0.25)";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(1, 1, 510, 510);
+  ctx.beginPath();
+  ctx.moveTo(256, 0);
+  ctx.lineTo(256, 512);
+  ctx.moveTo(0, 256);
+  ctx.lineTo(512, 256);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 8);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
-// Grounded soft contact shadow floor
+function createWallTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#e4dfd7";
+  ctx.fillRect(0, 0, 512, 512);
+  // Subtle limestone grain & vertical architectural panel seams
+  for (let i = 0; i < 600; i++) {
+    ctx.fillStyle = `rgba(120, 112, 100, ${Math.random() * 0.04})`;
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 14, 3);
+  }
+  ctx.fillStyle = "rgba(95, 88, 78, 0.22)";
+  ctx.fillRect(0, 0, 3, 512);
+  ctx.fillRect(256, 0, 2, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const lobbyGroup = new THREE.Group();
+scene.add(lobbyGroup);
+
+// Polished Stone Lobby Floor
 const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(24, 24),
-  new THREE.ShadowMaterial({ opacity: 0.22 })
+  new THREE.PlaneGeometry(26, 26),
+  new THREE.MeshStandardMaterial({
+    map: createMarbleFloorTexture(),
+    roughness: 0.28,
+    metalness: 0.08,
+  })
 );
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -2.25;
 floor.receiveShadow = true;
-scene.add(floor);
+lobbyGroup.add(floor);
+
+// Warm Limestone Back Wall
+const backWall = new THREE.Mesh(
+  new THREE.BoxGeometry(24, 9, 0.4),
+  new THREE.MeshStandardMaterial({
+    map: createWallTexture(),
+    roughness: 0.82,
+    metalness: 0.02,
+  })
+);
+backWall.position.set(0, 2.25, -1.25);
+backWall.receiveShadow = true;
+lobbyGroup.add(backWall);
+
+// Brushed-Bronze Baseboard Molding
+const bronzeMat = new THREE.MeshStandardMaterial({
+  color: 0x544a3d,
+  metalness: 0.65,
+  roughness: 0.35,
+});
+const baseboard = new THREE.Mesh(new THREE.BoxGeometry(24, 0.24, 0.08), bronzeMat);
+baseboard.position.set(0, -2.13, -1.03);
+baseboard.receiveShadow = true;
+lobbyGroup.add(baseboard);
+
+// Dark Architectural Accent Surround Behind the ATM
+const wallSurround = new THREE.Mesh(
+  new RoundedBoxGeometry(3.4, 5.2, 0.12, 3, 0.03),
+  new THREE.MeshStandardMaterial({ color: 0x26332e, roughness: 0.65, metalness: 0.15 })
+);
+wallSurround.position.set(0, 0.35, -1.02);
+wallSurround.receiveShadow = true;
+lobbyGroup.add(wallSurround);
+
+// Frosted-Glass & Brushed-Bronze Privacy Divider on the Left
+const privacyFrame = new THREE.Mesh(new RoundedBoxGeometry(0.06, 4.1, 1.55, 2, 0.02), bronzeMat);
+privacyFrame.position.set(-1.92, -0.2, -0.15);
+privacyFrame.castShadow = true;
+lobbyGroup.add(privacyFrame);
+
+const frostedGlass = new THREE.Mesh(
+  new THREE.BoxGeometry(0.03, 3.85, 1.38),
+  new THREE.MeshPhysicalMaterial({
+    color: 0xeef3f0,
+    roughness: 0.35,
+    metalness: 0.05,
+    transmission: 0.65,
+    transparent: true,
+    opacity: 0.72,
+  })
+);
+frostedGlass.position.set(-1.92, -0.2, -0.15);
+lobbyGroup.add(frostedGlass);
+
+// Modern Cylindrical Brushed-Steel Lobby Trash Bin on the Right
+const binBody = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.32, 0.3, 1.05, 28),
+  new THREE.MeshStandardMaterial({ color: 0x9aa2a8, metalness: 0.72, roughness: 0.32 })
+);
+binBody.position.set(1.95, -1.72, -0.35);
+binBody.castShadow = true;
+binBody.receiveShadow = true;
+lobbyGroup.add(binBody);
+
+const binTopHole = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.24, 0.24, 0.04, 24),
+  new THREE.MeshStandardMaterial({ color: 0x161a1d, roughness: 0.8 })
+);
+binTopHole.position.set(1.95, -1.19, -0.35);
+lobbyGroup.add(binTopHole);
 
 // =========================================================
 // 2. PHOTOREALISTIC BRUSHED ALUMINUM & PBR MATERIALS
@@ -130,8 +272,8 @@ const darkAluminumMat = new THREE.MeshStandardMaterial({
 });
 
 const slateBezelMat = new THREE.MeshStandardMaterial({
-  color: 0x1a2c44,
-  metalness: 0.28,
+  color: 0x18211e,
+  metalness: 0.3,
   roughness: 0.34,
 });
 
@@ -199,20 +341,23 @@ rightCheek.castShadow = true;
 rightCheek.receiveShadow = true;
 atmGroup.add(rightCheek);
 
-// 3C. Glossy Cobalt-Blue Top Marquee
+// 3C. Glossy Forest-Emerald Top Marquee
 function createMarqueeTexture() {
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 160;
   const ctx = c.getContext("2d");
   const grad = ctx.createLinearGradient(0, 0, 512, 160);
-  grad.addColorStop(0, "#1d60cc");
-  grad.addColorStop(0.55, "#1148a8");
-  grad.addColorStop(1, "#0b388c");
+  grad.addColorStop(0, "#13734a");
+  grad.addColorStop(0.55, "#0b5435");
+  grad.addColorStop(1, "#063822");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 160);
 
-  // Crisp glossy studio reflection
+  // Subtle gold trim accent line
+  ctx.fillStyle = "rgba(240, 201, 117, 0.55)";
+  ctx.fillRect(0, 152, 512, 8);
+
   const sheen = ctx.createLinearGradient(0, 0, 0, 68);
   sheen.addColorStop(0, "rgba(255,255,255,0.22)");
   sheen.addColorStop(1, "rgba(255,255,255,0)");
@@ -223,7 +368,7 @@ function createMarqueeTexture() {
   ctx.font = "800 94px Inter, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("ATM", 256, 84);
+  ctx.fillText("ATM", 256, 82);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -235,9 +380,9 @@ const marqueeFace = new THREE.Mesh(
   new RoundedBoxGeometry(2.02, 0.56, 0.06, 4, 0.03),
   new THREE.MeshPhysicalMaterial({
     map: marqueeTex,
-    emissive: 0x1148a8,
+    emissive: 0x0b5435,
     emissiveMap: marqueeTex,
-    emissiveIntensity: 0.35,
+    emissiveIntensity: 0.38,
     roughness: 0.12,
     metalness: 0.05,
     clearcoat: 0.9,
@@ -427,7 +572,7 @@ emeraldGlowLight.position.set(0.58, 0.3, -0.02);
 shelfGroup.add(emeraldGlowLight);
 
 // =========================================================
-// 6. GLOSSY 3D BLUE DEBIT CARD WITH GOLD EMV CHIP
+// 6. PREMIUM OBSIDIAN & GOLD 3D DEBIT CARD
 // =========================================================
 function createCardTexture() {
   const c = document.createElement("canvas");
@@ -436,13 +581,13 @@ function createCardTexture() {
   const ctx = c.getContext("2d");
 
   const grad = ctx.createLinearGradient(0, 0, 512, 800);
-  grad.addColorStop(0, "#247be0");
-  grad.addColorStop(0.55, "#1554a6");
-  grad.addColorStop(1, "#0b3570");
+  grad.addColorStop(0, "#232a27");
+  grad.addColorStop(0.55, "#141a17");
+  grad.addColorStop(1, "#0b0f0d");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 800);
 
-  ctx.fillStyle = "rgba(255,255,255,0.14)";
+  ctx.fillStyle = "rgba(240, 201, 117, 0.1)";
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.lineTo(350, 0);
@@ -450,7 +595,7 @@ function createCardTexture() {
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#f0c975";
   ctx.font = "700 52px Inter, sans-serif";
   ctx.fillText("everyday", 42, 92);
 
@@ -466,10 +611,10 @@ function createCardTexture() {
   ctx.lineWidth = 4;
   ctx.stroke();
 
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#f0c975";
   ctx.font = "600 50px Inter, sans-serif";
   ctx.fillText("•••• 4821", 44, 650);
-  ctx.fillStyle = "rgba(255,255,255,0.8)";
+  ctx.fillStyle = "rgba(240, 201, 117, 0.72)";
   ctx.font = "500 32px Inter, sans-serif";
   ctx.fillText("VALID THRU 08/29", 44, 720);
 
@@ -480,7 +625,7 @@ function createCardTexture() {
 }
 
 const cardTex = createCardTexture();
-const cardSideMat = new THREE.MeshStandardMaterial({ color: 0x1554a6, roughness: 0.2, metalness: 0.25 });
+const cardSideMat = new THREE.MeshStandardMaterial({ color: 0xc99f3c, roughness: 0.25, metalness: 0.65 });
 const cardFaceMat = new THREE.MeshPhysicalMaterial({
   map: cardTex,
   roughness: 0.14,
@@ -787,16 +932,16 @@ function setScreen(next) {
 }
 
 function addButton(x, y, w, h, label, bg, fg, fontSize, radius, onClick) {
-  // Real ATM beveled soft-key button
+  // Real ATM beveled soft-key button (Emerald / Charcoal theme)
   const btnGrad = sctx.createLinearGradient(x, y, x, y + h);
   btnGrad.addColorStop(0, bg);
-  btnGrad.addColorStop(1, "#0b2548");
+  btnGrad.addColorStop(1, "#071f17");
   sctx.fillStyle = btnGrad;
   sctx.beginPath();
   sctx.roundRect(x, y, w, h, radius);
   sctx.fill();
 
-  sctx.strokeStyle = "rgba(125, 211, 252, 0.55)";
+  sctx.strokeStyle = "rgba(240, 201, 117, 0.55)";
   sctx.lineWidth = 2.5;
   sctx.stroke();
 
@@ -835,11 +980,11 @@ function setBillCount(amount) {
 }
 
 function drawAtmChrome() {
-  // Authentic banking-blue LCD gradient
+  // Authentic deep emerald-charcoal LCD gradient
   const bg = sctx.createLinearGradient(0, 0, 0, 504);
-  bg.addColorStop(0, "#0a2a5c");
-  bg.addColorStop(0.55, "#061d42");
-  bg.addColorStop(1, "#04132c");
+  bg.addColorStop(0, "#0b3326");
+  bg.addColorStop(0.55, "#072118");
+  bg.addColorStop(1, "#04140f");
   sctx.fillStyle = bg;
   sctx.fillRect(0, 0, 636, 504);
 
@@ -850,19 +995,19 @@ function drawAtmChrome() {
   }
 
   // Top ATM Status Bar
-  sctx.fillStyle = "#041633";
+  sctx.fillStyle = "#04140e";
   sctx.fillRect(0, 0, 636, 50);
-  sctx.fillStyle = "#38bdf8";
+  sctx.fillStyle = "#f0c975";
   sctx.fillRect(0, 49, 636, 2);
 
   sctx.textAlign = "left";
   sctx.textBaseline = "middle";
-  sctx.fillStyle = "#e0f2fe";
+  sctx.fillStyle = "#f5f0e6";
   sctx.font = "700 18px 'JetBrains Mono', monospace";
   sctx.fillText("EVERYDAY BANK", 22, 26);
 
   sctx.textAlign = "right";
-  sctx.fillStyle = "#7dd3fc";
+  sctx.fillStyle = "#f0c975";
   sctx.font = "500 16px 'JetBrains Mono', monospace";
   sctx.fillText("ATM #4821  •  ONLINE", 614, 26);
 
@@ -892,7 +1037,7 @@ function drawScreen() {
       emeraldReaderMat.emissive.setHex(0x00d955);
       emeraldGlowLight.color.setHex(0x00ff66);
 
-      sctx.fillStyle = "#7dd3fc";
+      sctx.fillStyle = "#f0c975";
       sctx.font = "700 20px 'JetBrains Mono', monospace";
       sctx.fillText("WELCOME", 318, 174);
 
@@ -920,7 +1065,7 @@ function drawScreen() {
       anim.cardBob = true;
       anim.cashVisible = false;
 
-      sctx.fillStyle = "#7dd3fc";
+      sctx.fillStyle = "#f0c975";
       sctx.font = "700 20px 'JetBrains Mono', monospace";
       sctx.fillText("CARD READER READY", 318, 174);
 
@@ -962,16 +1107,16 @@ function drawScreen() {
       emeraldReaderMat.emissive.setHex(0x00d955);
       emeraldGlowLight.color.setHex(0x00ff66);
 
-      sctx.fillStyle = "#7dd3fc";
+      sctx.fillStyle = "#f0c975";
       sctx.font = "700 28px 'JetBrains Mono', monospace";
       sctx.fillText("SELECT ACCOUNT", 318, 114);
 
-      addButton(54, 176, 250, 194, "▸ SAVINGS", "#1459a8", "#ffffff", 28, 8, () => {
+      addButton(54, 176, 250, 194, "▸ SAVINGS", "#0f6b46", "#ffffff", 28, 8, () => {
         playTone(720, 0.05);
         state.account = "Savings";
         setScreen("choose-transaction");
       });
-      addButton(332, 176, 250, 194, "▸ CURRENT", "#103b73", "#ffffff", 28, 8, () => {
+      addButton(332, 176, 250, 194, "▸ CURRENT", "#0b4a31", "#ffffff", 28, 8, () => {
         playTone(720, 0.05);
         state.account = "Current";
         setScreen("choose-transaction");
@@ -981,7 +1126,7 @@ function drawScreen() {
     }
 
     case "choose-transaction": {
-      sctx.fillStyle = "#7dd3fc";
+      sctx.fillStyle = "#f0c975";
       sctx.font = "700 26px 'JetBrains Mono', monospace";
       sctx.fillText("SELECT TRANSACTION", 318, 98);
 
@@ -989,12 +1134,12 @@ function drawScreen() {
       sctx.font = "700 18px 'JetBrains Mono', monospace";
       sctx.fillText(`ACCOUNT: ${state.account.toUpperCase()}`, 318, 138);
 
-      addButton(54, 176, 250, 194, "▸ WITHDRAW", "#1459a8", "#ffffff", 28, 8, () => {
+      addButton(54, 176, 250, 194, "▸ WITHDRAW", "#0f6b46", "#ffffff", 28, 8, () => {
         playTone(720, 0.05);
         state.amountInput = "";
         setScreen("choose-amount");
       });
-      addButton(332, 176, 250, 194, "▸ BALANCE", "#103b73", "#ffffff", 28, 8, () => {
+      addButton(332, 176, 250, 194, "▸ BALANCE", "#0b4a31", "#ffffff", 28, 8, () => {
         playTone(720, 0.05);
         setScreen("balance");
       });
@@ -1003,7 +1148,7 @@ function drawScreen() {
     }
 
     case "balance": {
-      sctx.fillStyle = "#7dd3fc";
+      sctx.fillStyle = "#f0c975";
       sctx.font = "700 26px 'JetBrains Mono', monospace";
       sctx.fillText("AVAILABLE BALANCE", 318, 102);
 
@@ -1015,7 +1160,7 @@ function drawScreen() {
       sctx.font = "700 62px 'JetBrains Mono', monospace";
       sctx.fillText(formatCurrency(state.balances[state.account]), 318, 240);
 
-      addButton(168, 326, 300, 74, "◂ BACK", "#103b73", "#ffffff", 24, 8, () => {
+      addButton(168, 326, 300, 74, "◂ BACK", "#0b4a31", "#ffffff", 24, 8, () => {
         playTone(620, 0.05);
         setScreen("choose-transaction");
       });
@@ -1024,16 +1169,16 @@ function drawScreen() {
     }
 
     case "choose-amount": {
-      sctx.fillStyle = "#7dd3fc";
+      sctx.fillStyle = "#f0c975";
       sctx.font = "700 28px 'JetBrains Mono', monospace";
       sctx.fillText("ENTER WITHDRAWAL AMOUNT", 318, 108);
 
       // Live Amount Input Box
-      sctx.fillStyle = "#041229";
+      sctx.fillStyle = "#04140e";
       sctx.beginPath();
       sctx.roundRect(118, 148, 400, 106, 10);
       sctx.fill();
-      sctx.strokeStyle = "#38bdf8";
+      sctx.strokeStyle = "#f0c975";
       sctx.lineWidth = 3;
       sctx.stroke();
 
@@ -1047,7 +1192,7 @@ function drawScreen() {
       sctx.fillText("USE KEYPAD TO TYPE AMOUNT • PRESS ENTER", 318, 286);
 
       const canConfirm = Number(state.amountInput) > 0;
-      addButton(158, 326, 320, 74, "▸ CONFIRM AMOUNT", canConfirm ? "#1459a8" : "#182c47", canConfirm ? "#ffffff" : "#64748b", 22, 8, () => {
+      addButton(158, 326, 320, 74, "▸ CONFIRM AMOUNT", canConfirm ? "#0f6b46" : "#182c47", canConfirm ? "#ffffff" : "#64748b", 22, 8, () => {
         if (canConfirm) confirmAmount();
       });
       addCancelLink();
@@ -1055,7 +1200,7 @@ function drawScreen() {
     }
 
     case "enter-pin": {
-      sctx.fillStyle = "#7dd3fc";
+      sctx.fillStyle = "#f0c975";
       sctx.font = "700 32px 'JetBrains Mono', monospace";
       sctx.fillText("ENTER YOUR PIN", 318, 126);
 
@@ -1098,7 +1243,7 @@ function drawScreen() {
       anim.cashTargetY = -1.06;
       anim.cashDispenseProgress = 0;
 
-      sctx.fillStyle = "#7dd3fc";
+      sctx.fillStyle = "#f0c975";
       sctx.font = "700 34px 'JetBrains Mono', monospace";
       sctx.fillText("DISPENSING CASH...", 318, 206);
 
@@ -1155,7 +1300,7 @@ function drawScreen() {
       sctx.font = "500 22px 'JetBrains Mono', monospace";
       sctx.fillText("THANK YOU FOR BANKING WITH US", 318, 232);
 
-      addButton(148, 304, 340, 80, "▸ NEW TRANSACTION", "#1459a8", "#ffffff", 24, 8, () => {
+      addButton(148, 304, 340, 80, "▸ NEW TRANSACTION", "#0f6b46", "#ffffff", 24, 8, () => {
         playTone(660, 0.06);
         setScreen("welcome");
       });

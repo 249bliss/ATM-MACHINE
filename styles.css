@@ -12,7 +12,7 @@ body {
   height: 100%;
   overflow: hidden;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: radial-gradient(circle at 50% 35%, #eef7ff 0%, #dceeff 62%, #cde4fb 100%);
+  background: radial-gradient(circle at 50% 25%, #e5e0d8 0%, #cfc9be 62%, #b8b1a5 100%);
   color: #102239;
   -webkit-font-smoothing: antialiased;
 }
