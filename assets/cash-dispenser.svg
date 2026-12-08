@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="179" height="34" viewBox="0 0 179 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="cash-dispenser">
+<path id="Vector" d="M173.5 0.5H5.5C2.73858 0.5 0.5 2.73858 0.5 5.5V28.5C0.5 31.2614 2.73858 33.5 5.5 33.5H173.5C176.261 33.5 178.5 31.2614 178.5 28.5V5.5C178.5 2.73858 176.261 0.5 173.5 0.5Z" fill="url(#paint0_linear_0_11)" stroke="#B5C1CC"/>
+<path id="Vector_2" d="M169.5 9.5H9.5V23.5H169.5V9.5Z" fill="#172535"/>
+<path id="Vector_3" d="M9.5 9.5H169.5V13.5H9.5V9.5Z" fill="#0A1524"/>
+<path id="Vector_4" d="M13.5 21.5H165.5" stroke="#667789"/>
+<path id="Vector_5" d="M9.5 26.5H169.5" stroke-width="1.3" stroke="#F9FBFD"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_11" x1="0.5" y1="0.5" x2="0.5" y2="33.5" gradientUnits="userSpaceOnUse">
+<stop stop-color="#8F9EAD"/>
+<stop offset="0.5" stop-color="#BBC6D0"/>
+<stop offset="1" stop-color="#F5F8FA"/>
+</linearGradient>
+</defs>
+</svg>
